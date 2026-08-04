@@ -117,6 +117,10 @@ app.get("/webhook", (req, res) => {
 });
 
 app.post("/webhook", async (req, res) => {
+ 
+  console.log("===== WEBHOOK HIT =====");
+  console.log(JSON.stringify(req.body, null, 2));
+  
   if (!verifyMetaSignature(req)) {
     return res.sendStatus(401);
   }
