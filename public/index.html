@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Threadyn CRM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js"));
+}
+</script>
+  <div id="loginScreen" class="login-screen">
+    <div class="login-card">
+      <div class="login-logo">Threadyn<span>.</span></div>
+      <p class="login-sub" id="authModeSub">Sign in to your dashboard</p>
+      <div id="signupExtraFields" class="hidden">
+        <input id="businessNameInput" type="text" placeholder="Business name" />
+      </div>
+      <input id="emailInput" type="email" placeholder="Email address" />
+      <input id="passwordInput" type="password" placeholder="Password" />
+      <button id="authSubmitBtn">Sign In</button>
+      <p id="loginError" class="login-error"></p>
+      <p class="auth-toggle">
+        <span id="authToggleText">Don't have an account?</span>
+        <a href="#" id="authToggleLink">Create one</a>
+      </p>
+    </div>
+  </div>
+  <div id="app" class="app-shell hidden">
+    <div class="top-nav">
+      <div class="brand">CRM<span>.</span></div>
+      <div class="tab-group">
+        <button class="tab-btn active" data-view="leads">Leads</button>
+        <button class="tab-btn" data-view="analytics">Analytics</button>
+        <button class="tab-btn" data-view="calls">📞 Calls</button>
+        <button class="tab-btn" data-view="settings">⚙ Settings</button>
+      </div>
+      <div class="lead-count" id="leadCount">0 leads</div>
+      <button id="testFollowupBtn" class="test-followup-btn" title="Turant follow-up check chalao (testing ke liye)">Test Follow-up Now</button>
+      <button id="exportCsvBtn" class="export-csv-btn" title="Saare leads CSV file me download karo">⬇ Export CSV</button>
+    </div>
+    <div id="analyticsView" class="analytics-view hidden">
+      <div class="kpi-row">
+        <div class="kpi-card">
+          <div class="kpi-label">Total Leads</div>
+          <div class="kpi-value" id="kpiTotal">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Converted</div>
+          <div class="kpi-value" id="kpiConverted">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Conversion Rate</div>
+          <div class="kpi-value" id="kpiRate">0%</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Total Quotation Value</div>
+          <div class="kpi-value" id="kpiRevenue">₹0</div>
+        </div>
+      </div>
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-title">Leads by Status</div>
+          <canvas id="chartStatus"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Leads Funnel (Stage-wise)</div>
+          <canvas id="chartFunnel"></canvas>
+        </div>
+        <div class="chart-card chart-card-wide">
+          <div class="chart-title">New Leads Over Time (Monthly)</div>
+          <canvas id="chartMonthly"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Quotation Value by Status</div>
+          <canvas id="chartRevenue"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Tags Distribution</div>
+          <canvas id="chartTags"></canvas>
+        </div>
+      </div>
+    </div>
+    <div id="callsView" class="settings-view hidden">
+      <div class="settings-card" style="max-width:900px;">
+        <h3>📞 Scheduled Calls</h3>
+        <p class="settings-hint">Jab AI khud kisi sawaal ka jawab nahi de paata, wo lead ko call-slot offer karta hai. Yahan saare bookings dikhenge.</p>
+        <table class="calls-table" id="callsTable">
+          <thead>
+            <tr><th>Lead</th><th>Phone</th><th>Day</th><th>Time</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody id="callsTableBody"></tbody>
+        </table>
+        <p class="activity-empty" id="callsEmpty">Abhi koi call scheduled nahi hai</p>
+      </div>
+    </div>
+    <div id="settingsView" class="settings-view hidden">
+      <div class="settings-card">
+        <h3>WhatsApp Connection</h3>
+        <p class="settings-hint">Ye Meta Developer Console se milte hain — API Setup page pe.</p>
+        <label>WhatsApp Access Token</label>
+        <input id="setWhatsappToken" type="password" placeholder="EAAV..." />
+        <label>Phone Number ID</label>
+        <input id="setPhoneNumberId" type="text" placeholder="e.g. 1260872207109751" />
+        <p class="settings-hint">Webhook Callback URL (Meta me daalne ke liye): <code id="webhookUrlDisplay"></code></p>
+      </div>
+      <div class="settings-card">
+        <h3>AI Configuration</h3>
+        <label>Gemini API Key (optional — khali chhodo to platform ki shared key use hogi)</label>
+        <input id="setGeminiKey" type="password" placeholder="AIza..." />
+        <label>Business Domain</label>
+        <input id="setBusinessDomain" type="text" placeholder="e.g. matrimonial, real-estate, healthcare" />
+        <label>Business Name</label>
+        <input id="setBusinessName" type="text" placeholder="e.g. Sharma Enterprises" />
+        <label>AI System Prompt (AI ka behavior/tone)</label>
+        <textarea id="setSystemPrompt" rows="3" placeholder="You are a helpful assistant..."></textarea>
+        <label>Knowledge Base (company policies, FAQs — AI in par based reply dega)</label>
+        <textarea id="setKnowledgeBase" rows="5" placeholder="Paste your company policies, FAQs, terms here..."></textarea>
+        <label>Business Questions (ek line ek question, order me poochega)</label>
+        <textarea id="setQuestions" rows="4" placeholder="How did you hear about us?&#10;What's your budget?"></textarea>
+      </div>
+      <div class="settings-card">
+        <h3>Verification Gate</h3>
+        <p class="settings-hint">Client ke admin panel se in cheezon ka status aata hai (Precondition Webhook ke through).</p>
+        <label>Client Admin-Panel Precondition Webhook URL</label>
+        <input id="setPreconditionUrl" type="text" placeholder="https://client-website.com/api/lead-status" />
+        <p class="settings-hint">Expected response: <code>{"profileCompletionPercent": 70, "aadharVerified": true, "selfieVerified": true}</code></p>
+        <label>Minimum Profile Completion %</label>
+        <input id="setMinProfilePercent" type="number" placeholder="70" />
+        <label><input type="checkbox" id="setRequireAadhar" style="width:auto;display:inline;margin-right:6px;" />Require Aadhar Verification</label>
+        <label><input type="checkbox" id="setRequireSelfie" style="width:auto;display:inline;margin-right:6px;" />Require Selfie Verification</label>
+        <button id="saveSettingsBtn">Save Settings</button>
+        <p id="settingsSaveStatus" class="save-status"></p>
+      </div>
+      <div class="settings-card">
+        <h3>Call Slots (available times jab customer call schedule kar sake)</h3>
+        <div id="slotsList"></div>
+        <div class="slot-add-row">
+          <input id="slotDayInput" type="text" placeholder="Day (e.g. Monday)" />
+          <input id="slotTimeInput" type="text" placeholder="Time (e.g. 11:00 AM - 12:00 PM)" />
+          <button id="addSlotBtn">+ Add Slot</button>
+        </div>
+      </div>
+    </div>
+    <div id="leadsView" class="app">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">CRM<span>.</span></div>
+      </div>
+      <div class="search-box">
+        <input id="searchInput" type="text" placeholder="Naam ya number search karo..." />
+      </div>
+      <div class="status-filters" id="statusFilters">
+        <button class="filter-chip active" data-status="all">Sab</button>
+        <button class="filter-chip" data-status="new_lead">New</button>
+        <button class="filter-chip" data-status="in_progress">In Progress</button>
+        <button class="filter-chip" data-status="qualified">Qualified</button>
+        <button class="filter-chip" data-status="converted">Converted</button>
+        <button class="filter-chip" data-status="closed">Closed</button>
+      </div>
+      <div class="leads-list" id="leadsList">
+      </div>
+    </aside>
+    <main class="main-panel" id="mainPanel">
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon">👤</div>
+        <p>Ek lead select karo details dekhne ke liye</p>
+      </div>
+      <div class="lead-detail hidden" id="leadDetail">
+        <div class="lead-detail-header">
+          <div class="lead-detail-identity">
+            <div class="lead-avatar" id="leadAvatar">?</div>
+            <div>
+              <div class="chat-header-name" id="chatName">—</div>
+              <div class="chat-header-phone" id="chatPhone">—</div>
+            </div>
+            <span class="status-badge" id="chatStatusBadge">—</span>
+          </div>
+          <div class="detail-tab-group">
+            <button class="detail-tab-btn active" data-subview="timeline">📋 Timeline</button>
+            <button class="detail-tab-btn" data-subview="chat">💬 Chat</button>
+          </div>
+        </div>
+        <div class="subview" id="subviewTimeline">
+          <div class="detail-scroll">
+            <div class="stage-progress" id="stageProgress"></div>
+            <div class="detail-columns">
+              <div class="activity-col">
+                <h4 class="section-heading">Activity Timeline</h4>
+                <div class="activity-feed" id="activityFeed"></div>
+              </div>
+              <div class="info-col">
+                <h4 class="section-heading">Contact Info</h4>
+                <label>Naam</label>
+                <input id="fieldName" type="text" placeholder="Naam nahi bhara" />
+                <label>Email</label>
+                <input id="fieldEmail" type="email" placeholder="lead@example.com" />
+                <label>Status</label>
+                <select id="fieldStatus">
+                  <option value="new_lead">New Lead</option>
+                  <option value="in_progress">In Progress</option>
+                  <option value="qualified">Qualified</option>
+                  <option value="converted">Converted</option>
+                  <option value="closed">Closed</option>
+                </select>
+                <label>Subscription Plan</label>
+                <input id="fieldPlan" type="text" placeholder="e.g. Pro Plan" />
+                <label>Quotation Amount (₹)</label>
+                <input id="fieldQuotation" type="number" placeholder="e.g. 15000" />
+                <label>Tags (comma se separate karo)</label>
+                <input id="fieldTags" type="text" placeholder="e.g. hot-lead, mumbai" />
+                <label>Notes</label>
+                <textarea id="fieldNotes" rows="4" placeholder="Internal notes..."></textarea>
+                <button id="saveDetailsBtn">Save Changes</button>
+                <p id="saveStatus" class="save-status"></p>
+                <div class="meta-info">
+                  <div><span>Lead bana:</span> <b id="metaCreated">—</b></div>
+                  <div><span>Last reply:</span> <b id="metaLastInbound">—</b></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="subview hidden" id="subviewChat">
+          <div class="chat-messages" id="chatMessages"></div>
+          <div class="chat-input-row">
+            <input id="messageInput" type="text" placeholder="Message likho aur bhejo..." />
+            <button id="sendBtn">Bhejo</button>
+          </div>
+        </div>
+      </div>
+    </main>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

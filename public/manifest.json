@@ -1,0 +1,16 @@
+{
+  "name": "Threadyn CRM",
+  "short_name": "Threadyn",
+  "description": "WhatsApp AI CRM Platform",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0A0D0C",
+  "theme_color": "#0A0D0C",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
