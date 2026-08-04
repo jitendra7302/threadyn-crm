@@ -115,9 +115,15 @@ app.get("/webhook", (req, res) => {
   }
   return res.sendStatus(403);
 });
-
+const fs = require("fs");
 app.post("/webhook", async (req, res) => {
- 
+
+  fs.writeFileSync(
+    "last-webhook.json",
+    JSON.stringify(req.body, null, 2)
+  );
+
+  console.log("Webhook saved");
   console.log("===== WEBHOOK HIT =====");
   console.log(JSON.stringify(req.body, null, 2));
   
