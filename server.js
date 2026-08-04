@@ -369,7 +369,16 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: "Something went wrong. Please try again." });
 });
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-  startScheduler();
-});
+(async () => {
+  try {
+    await db.initializeDatabase();
+
+    app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+      startScheduler();
+    });
+  } catch (err) {
+    console.error("Database initialization failed:", err);
+    process.exit(1);
+  }
+})();
